@@ -1,0 +1,27 @@
+{
+  "version": "1.0",
+  "created": "2025-09-09T18:25:07.788016",
+  "source_file": "automation_config.json",
+  "steps": [
+    {
+      "type": "鼠标双击",
+      "action": "1330,867",
+      "interval": "1"
+    },
+    {
+      "type": "图片双击",
+      "action": "screenshot_20250908_163912.png",
+      "interval": "1"
+    },
+    {
+      "type": "键盘事件",
+      "action": "ctrl+a",
+      "interval": "1"
+    },
+    {
+      "type": "键盘事件",
+      "action": "win+tab",
+      "interval": "1"
+    }
+  ]
+}

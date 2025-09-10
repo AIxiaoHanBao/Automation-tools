@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "created": "2025-09-09T15:35:03.222788",
+  "steps": [
+    {
+      "type": "\u6253\u5f00\u7f51\u5740",
+      "action": "https://www.baidu.com",
+      "interval": "2.5"
+    },
+    {
+      "type": "\u952e\u76d8\u4e8b\u4ef6",
+      "action": "F12",
+      "interval": "1"
+    },
+    {
+      "type": "\u9f20\u6807\u5355\u51fb",
+      "action": "2129,175",
+      "interval": "0"
+    },
+    {
+      "type": "\u9f20\u6807\u53cc\u51fb",
+      "action": "1627,403",
+      "interval": "0"
+    },
+    {
+      "type": "\u9f20\u6807\u5355\u51fb",
+      "action": "1676,438",
+      "interval": "0"
+    },
+    {
+      "type": "\u9f20\u6807\u5355\u51fb",
+      "action": "1979,425",
+      "interval": "0"
+    },
+    {
+      "type": "\u9f20\u6807\u53cc\u51fb",
+      "action": "2086,1197",
+      "interval": "0"
+    },
+    {
+      "type": "\u952e\u76d8\u4e8b\u4ef6",
+      "action": "ctrl+c",
+      "interval": "0"
+    }
+  ]
+}

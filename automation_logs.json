@@ -1,0 +1,91 @@
+[
+  {
+    "timestamp": "2025-09-09T18:25:15.946400",
+    "type": "API_CALL",
+    "message": "API调用: /getToken",
+    "source": "API",
+    "details": {
+      "endpoint": "/getToken",
+      "config_file": "current_automation_config.json",
+      "steps_count": 4,
+      "results": [
+        "已成功切换到桌面",
+        "双击 (1330,867)",
+        "错误: ",
+        "组合键: ctrl + a",
+        "组合键: win + tab"
+      ],
+      "request_data": {
+        "return_to_desktop": true
+      },
+      "execution_time": "2025-09-09T18:25:15.946400"
+    }
+  },
+  {
+    "timestamp": "2025-09-09T18:24:24.180965",
+    "type": "TEST_RUN",
+    "message": "执行测试运行，包含8个步骤",
+    "source": "GUI",
+    "details": {
+      "steps_count": 8,
+      "steps": [
+        {
+          "type": "打开网址",
+          "action": "https://www.baidu.com",
+          "interval": "2.5"
+        },
+        {
+          "type": "键盘事件",
+          "action": "F12",
+          "interval": "1"
+        },
+        {
+          "type": "鼠标单击",
+          "action": "2129,175",
+          "interval": "0"
+        },
+        {
+          "type": "鼠标双击",
+          "action": "1627,403",
+          "interval": "0"
+        },
+        {
+          "type": "鼠标单击",
+          "action": "1676,438",
+          "interval": "0"
+        },
+        {
+          "type": "鼠标单击",
+          "action": "1979,425",
+          "interval": "0"
+        },
+        {
+          "type": "鼠标双击",
+          "action": "2086,1197",
+          "interval": "0"
+        },
+        {
+          "type": "键盘事件",
+          "action": "ctrl+c",
+          "interval": "0"
+        }
+      ],
+      "results": [
+        "正在返回桌面...",
+        "已成功切换到桌面",
+        "已返回桌面",
+        "执行步骤 1: https://www.baidu.com - 打开网址",
+        "执行步骤 2: F12 - 键盘事件",
+        "执行步骤 3: 2129,175 - 鼠标单击",
+        "执行步骤 4: 1627,403 - 鼠标双击",
+        "执行步骤 5: 1676,438 - 鼠标单击",
+        "执行步骤 6: 1979,425 - 鼠标单击",
+        "执行步骤 7: 2086,1197 - 鼠标双击",
+        "执行步骤 8: ctrl+c - 键盘事件",
+        "自动化执行完成！",
+        "总执行时间: 5.69秒"
+      ],
+      "execution_time": "2025-09-09T18:24:24.178924"
+    }
+  }
+]
