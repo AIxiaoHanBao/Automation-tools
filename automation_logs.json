@@ -1,5 +1,85 @@
 [
   {
+    "timestamp": "2025-09-10T14:48:52.326131",
+    "type": "API_CALL",
+    "message": "API调用: /execute_config",
+    "source": "API",
+    "details": {
+      "endpoint": "/execute_config",
+      "config_file": "第二次配置.json",
+      "steps_count": 8,
+      "results": [
+        "已成功切换到桌面",
+        "打开: https://www.baidu.com",
+        "按键: f12",
+        "单击 (2129,175)",
+        "双击 (1627,403)",
+        "单击 (1676,438)",
+        "单击 (1979,425)",
+        "双击 (2086,1197)",
+        "组合键: ctrl + c"
+      ],
+      "request_data": {
+        "config_path": "第二次配置.json",
+        "return_to_desktop": true,
+        "isToken": true,
+        "reDataUrl": null,
+        "method": "GET"
+      },
+      "execution_time": "2025-09-10T14:48:52.324929"
+    }
+  },
+  {
+    "timestamp": "2025-09-10T14:21:33.342064",
+    "type": "API_CALL",
+    "message": "API调用: /execute_config",
+    "source": "API",
+    "details": {
+      "endpoint": "/execute_config",
+      "config_file": "第二次配置.json",
+      "steps_count": 8,
+      "results": [
+        "已成功切换到桌面",
+        "打开: https://www.baidu.com",
+        "按键: f12",
+        "单击 (2129,175)",
+        "双击 (1627,403)",
+        "单击 (1676,438)",
+        "单击 (1979,425)",
+        "双击 (2086,1197)",
+        "组合键: ctrl + c"
+      ],
+      "request_data": {
+        "config_path": "第二次配置.json",
+        "return_to_desktop": true
+      },
+      "execution_time": "2025-09-10T14:21:33.341538"
+    }
+  },
+  {
+    "timestamp": "2025-09-10T14:20:39.361448",
+    "type": "API_CALL",
+    "message": "API调用: /execute_config",
+    "source": "API",
+    "details": {
+      "endpoint": "/execute_config",
+      "config_file": "automation_config.json",
+      "steps_count": 4,
+      "results": [
+        "已成功切换到桌面",
+        "双击 (1330,867)",
+        "错误: ",
+        "组合键: ctrl + a",
+        "组合键: win + tab"
+      ],
+      "request_data": {
+        "config_path": "automation_config.json",
+        "return_to_desktop": true
+      },
+      "execution_time": "2025-09-10T14:20:39.359939"
+    }
+  },
+  {
     "timestamp": "2025-09-10T10:09:44.927865",
     "type": "API_CALL",
     "message": "API调用: /getToken",

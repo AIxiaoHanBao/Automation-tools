@@ -13,11 +13,12 @@ import win32com.client
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Dict, Any
 import uvicorn
 from datetime import datetime
 import clipboard
 from log_manager import log_manager
+import requests
 
 # FastAPI app
 app = FastAPI(
@@ -33,6 +34,10 @@ class ExecuteConfigRequest(BaseModel):
     """执行配置请求模型"""
     config_path: str
     return_to_desktop: Optional[bool] = True
+    isToken: Optional[bool] = False
+    reDataUrl: Optional[str] = None
+    reParams: Optional[Dict[str, Any]] = None
+    method: Optional[str] = "GET"
 
 def execute_automation_steps(steps, return_to_desktop=True):
     """执行自动化步骤
@@ -212,7 +217,7 @@ async def get_token():
     config_file = current_config_file if os.path.exists(current_config_file) else "automation_config.json"
     
     if not os.path.exists(config_file):
-        raise HTTPException(status_code=404, detail="未找到配置文件，请先在GUI中加载配置")
+        return returnErrorJson("未找到配置文件，请先在GUI中加载配置", 404)
         
     try:
         # 加载配置文件
@@ -224,9 +229,7 @@ async def get_token():
         print(f"[DEBUG] /getToken 端点被调用，强制返回桌面")
         results = execute_automation_steps(steps, return_to_desktop=True)
         
-        token = f"token_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        realtoken = clipboard.paste()
-        print(f"[DEBUG] 读取剪贴板内容: {realtoken}")
+        print(f"[DEBUG] 读取剪贴板内容")
         
         # 记录API调用日志
         log_manager.add_api_call_log(
@@ -237,13 +240,7 @@ async def get_token():
             request_data={"return_to_desktop": True}
         )
         
-        return JSONResponse({
-            "status": "success",
-            "token": realtoken,
-            "message": "自动化执行成功",
-            "steps_executed": len(steps),
-            "details": results
-        })
+        return returnTokenJson(steps_count=len(steps), details=results)
         
     except Exception as e:
         # 记录错误日志
@@ -253,7 +250,7 @@ async def get_token():
             source="API",
             details={"config_file": config_file, "error": str(e)}
         )
-        raise HTTPException(status_code=500, detail=str(e))
+        return returnErrorJson(f"执行失败: {str(e)}")
 
 @app.post("/execute_config")
 async def execute_config(request: ExecuteConfigRequest):
@@ -268,7 +265,7 @@ async def execute_config(request: ExecuteConfigRequest):
     """
     config_path = request.config_path
     
-    # 支持相对路径和绝对路径
+    # 查找配置文件
     if not os.path.isabs(config_path):
         # 如果是相对路径，从当前目录开始查找
         search_paths = [
@@ -292,10 +289,7 @@ async def execute_config(request: ExecuteConfigRequest):
                 source="API",
                 details={"config_path": config_path, "endpoint": "/execute_config"}
             )
-            raise HTTPException(
-                status_code=404, 
-                detail=f"配置文件未找到: {config_path}"
-            )
+            return returnErrorJson(f"配置文件未找到: {config_path}", 404)
     else:
         if not os.path.exists(config_path):
             # 记录错误日志
@@ -305,24 +299,21 @@ async def execute_config(request: ExecuteConfigRequest):
                 source="API",
                 details={"config_path": config_path, "endpoint": "/execute_config"}
             )
-            raise HTTPException(
-                status_code=404,
-                detail=f"配置文件不存在: {config_path}"
-            )
+            return returnErrorJson(f"配置文件不存在: {config_path}", 404)
         config_file = config_path
         
     try:
-        # 加载配置文件
+        # 读取配置文件
         with open(config_file, 'r', encoding='utf-8') as f:
             config = json.load(f)
             
+        # 执行自动化步骤
         steps = config.get('steps', [])
-        # 根据请求参数决定是否返回桌面（默认为True）
-        return_desktop = request.return_to_desktop if hasattr(request, 'return_to_desktop') else True
+        return_desktop = request.return_to_desktop
         print(f"[DEBUG] /execute_config 端点被调用，return_to_desktop={return_desktop}")
         results = execute_automation_steps(steps, return_to_desktop=return_desktop)
         
-        # 记录API调用日志
+        # 记录日志
         log_manager.add_api_call_log(
             endpoint="/execute_config",
             config_file=config_file,
@@ -330,18 +321,63 @@ async def execute_config(request: ExecuteConfigRequest):
             results=results,
             request_data={
                 "config_path": config_path,
-                "return_to_desktop": return_desktop
+                "return_to_desktop": return_desktop,
+                "isToken": request.isToken,
+                "reDataUrl": request.reDataUrl,
+                "method": request.method
             }
         )
         
-        return {
-            "status": "success",
-            "config_file": config_file,
-            "message": "自动化执行成功",
-            "steps_executed": len(steps),
-            "details": results,
-            "timestamp": datetime.now().isoformat()
-        }
+        # 根据isToken参数决定返回方式
+        if request.isToken:
+            # 返回Token
+            return returnTokenJson(steps_count=len(steps), details=results)
+        else:
+            # 如果提供了reDataUrl，发起HTTP请求
+            if request.reDataUrl:
+                try:
+                    # 根据method类型发起请求
+                    if request.method.upper() == "GET":
+                        response = requests.get(request.reDataUrl, params=request.reParams)
+                    elif request.method.upper() == "POST":
+                        response = requests.post(request.reDataUrl, json=request.reParams)
+                    elif request.method.upper() == "PUT":
+                        response = requests.put(request.reDataUrl, json=request.reParams)
+                    elif request.method.upper() == "DELETE":
+                        response = requests.delete(request.reDataUrl, params=request.reParams)
+                    else:
+                        return returnErrorJson(f"不支持的HTTP方法: {request.method}", 400)
+                    
+                    # 检查响应状态
+                    if response.status_code == 200:
+                        try:
+                            data = response.json()
+                            return returnDataJson(data)
+                        except json.JSONDecodeError:
+                            # 如果不是JSON，返回文本
+                            return returnDataJson({"content": response.text})
+                    else:
+                        return returnErrorJson(f"HTTP请求失败: {response.status_code} - {response.text}", response.status_code)
+                        
+                except requests.RequestException as e:
+                    log_manager.add_log(
+                        log_type="API_ERROR",
+                        message=f"HTTP请求失败: {str(e)}",
+                        source="API",
+                        details={
+                            "reDataUrl": request.reDataUrl,
+                            "method": request.method,
+                            "error": str(e)
+                        }
+                    )
+                    return returnErrorJson(f"HTTP请求失败: {str(e)}")
+            else:
+                # 没有提供reDataUrl，返回执行结果
+                return returnDataJson({
+                    "config_file": config_file,
+                    "steps_executed": len(steps),
+                    "details": results
+                })
         
     except json.JSONDecodeError:
         # 记录错误日志
@@ -351,10 +387,7 @@ async def execute_config(request: ExecuteConfigRequest):
             source="API",
             details={"config_file": config_file, "endpoint": "/execute_config"}
         )
-        raise HTTPException(
-            status_code=400,
-            detail=f"配置文件格式错误: {config_file}"
-        )
+        return returnErrorJson(f"配置文件格式错误: {config_file}", 400)
     except Exception as e:
         # 记录错误日志
         log_manager.add_log(
@@ -367,7 +400,7 @@ async def execute_config(request: ExecuteConfigRequest):
                 "error": str(e)
             }
         )
-        raise HTTPException(status_code=500, detail=str(e))
+        return returnErrorJson(f"执行失败: {str(e)}")
 
 @app.get("/logs")
 async def get_logs(log_type: Optional[str] = None, count: int = 100):
@@ -439,6 +472,43 @@ async def shutdown():
     import signal
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "shutting down"}
+
+def returnTokenJson(steps_count=0, details=None):
+    """返回标准的Token JSON响应"""
+    # 获取剪切板的数据
+    token = clipboard.paste()
+    
+    return JSONResponse({
+        "code": 200,
+        "status": "success",
+        "token": token,
+        "message": "自动化执行成功",
+        "steps_executed": steps_count,
+        "details": details if details else [],
+        "timestamp": datetime.now().isoformat()
+    })
+
+def returnDataJson(data):
+    """返回标准的数据 JSON 响应"""
+    return JSONResponse({
+        "code": 200,
+        "status": "success",
+        "data": data,
+        "message": "请求成功",
+        "timestamp": datetime.now().isoformat()
+    })
+
+def returnErrorJson(message, code=500):
+    """返回标准的错误 JSON 响应"""
+    return JSONResponse(
+        status_code=code,
+        content={
+            "code": code,
+            "status": "error",
+            "message": message,
+            "timestamp": datetime.now().isoformat()
+        }
+    )
 
 import threading
 import asyncio
