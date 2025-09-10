@@ -440,7 +440,177 @@ async def shutdown():
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "shutting down"}
 
+import threading
+import asyncio
+import socket
+import traceback
+
+# 全局变量用于控制服务器
+server_thread = None
+server = None
+server_running = False
+shutdown_event = threading.Event()
+server_error_msg = None
+
+def check_port_available(port):
+    """检查端口是否可用"""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(1)
+            result = s.connect_ex(('localhost', port))
+            return result != 0  # 如果连接失败，说明端口可用
+    except Exception as e:
+        print(f"检查端口时出错: {e}")
+        return False
+
+def start_server_thread():
+    """在独立线程中运行FastAPI服务器"""
+    global server, server_running, server_error_msg
+    
+    try:
+        # 修复打包后的stdout问题
+        import sys
+        import io
+        if sys.stdout is None:
+            sys.stdout = io.StringIO()
+        if sys.stderr is None:
+            sys.stderr = io.StringIO()
+        
+        # 创建新的事件循环
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        
+        # 检查端口是否可用
+        if not check_port_available(9897):
+            server_error_msg = "端口9897已被占用，请关闭占用该端口的程序"
+            print(f"错误: {server_error_msg}")
+            return
+        
+        # 自定义日志配置，避免isatty错误
+        import logging
+        logging.basicConfig(
+            level=logging.INFO,
+            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+            handlers=[logging.StreamHandler()]
+        )
+        
+        config = uvicorn.Config(
+            app=app, 
+            host="0.0.0.0", 
+            port=9897, 
+            log_level="warning",  # 降低日志级别
+            loop="asyncio",
+            access_log=False,  # 关闭访问日志
+            use_colors=False,  # 关闭彩色输出
+            log_config=None  # 使用自定义日志配置
+        )
+        server = uvicorn.Server(config)
+        server_running = True
+        server_error_msg = None
+        
+        print("=" * 50)
+        print("自动化服务已启动")
+        print(f"地址: http://localhost:9897")
+        print(f"文档: http://localhost:9897/docs")
+        print("=" * 50)
+        
+        # 运行服务器
+        loop.run_until_complete(server.serve())
+        
+    except Exception as e:
+        server_error_msg = f"服务器错误: {str(e)}\n{traceback.format_exc()}"
+        print(server_error_msg)
+    finally:
+        server_running = False
+        try:
+            loop.close()
+        except:
+            pass
+
+def start_api_server():
+    """启动API服务器（供外部调用）"""
+    global server_thread, server_running, shutdown_event, server_error_msg
+    
+    if server_running:
+        print("服务器已在运行")
+        return True
+    
+    try:
+        # 重置错误信息
+        server_error_msg = None
+        
+        # 检查端口
+        if not check_port_available(9897):
+            server_error_msg = "端口9897已被占用"
+            print(f"错误: {server_error_msg}")
+            return False
+        
+        # 重置关闭事件
+        shutdown_event.clear()
+        
+        # 创建并启动服务器线程
+        server_thread = threading.Thread(target=start_server_thread, daemon=True)
+        server_thread.start()
+        
+        # 等待服务器启动，给更多时间
+        for i in range(5):  # 最多等待5秒
+            time.sleep(1)
+            if server_running:
+                print("服务器启动成功")
+                return True
+            if server_error_msg:
+                print(f"服务器启动失败: {server_error_msg}")
+                return False
+        
+        # 超时
+        if not server_running:
+            server_error_msg = "服务器启动超时"
+            print(server_error_msg)
+            return False
+            
+        return server_running
+    except Exception as e:
+        server_error_msg = f"启动服务器失败: {str(e)}\n{traceback.format_exc()}"
+        print(server_error_msg)
+        return False
+
+def get_server_error():
+    """获取服务器错误信息"""
+    return server_error_msg
+
+def stop_api_server():
+    """停止API服务器（供外部调用）"""
+    global server, server_thread, server_running, shutdown_event
+    
+    if not server_running:
+        print("服务器未运行")
+        return
+    
+    try:
+        if server:
+            # 设置关闭标志
+            server.should_exit = True
+            server_running = False
+            
+            # 设置关闭事件
+            shutdown_event.set()
+            
+            # 等待线程结束
+            if server_thread and server_thread.is_alive():
+                server_thread.join(timeout=5)
+            
+            print("服务器已停止")
+            return True
+    except Exception as e:
+        print(f"停止服务器失败: {e}")
+        return False
+
+def is_server_running():
+    """检查服务器是否在运行"""
+    return server_running
+
 if __name__ == "__main__":
+    # 作为独立脚本运行时
     print("=" * 50)
     print("自动化服务已启动")
     print(f"地址: http://localhost:9897")

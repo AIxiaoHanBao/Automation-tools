@@ -16,9 +16,15 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QButtonGroup, QShortcut, QLineEdit, QRubberBand)
 from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer, QRect, QPoint
 from PyQt5.QtGui import QFont, QPalette, QColor, QIcon, QKeySequence, QPixmap, QPainter, QCursor
-# FastAPI相关功能已移至server_runner.py
-import subprocess
-import psutil
+# 导入server_runner模块，用于启动和停止API服务
+try:
+    # 尝试导入，如果失败则使用安全版本
+    import server_runner
+except:
+    try:
+        import server_runner_safe as server_runner
+    except:
+        server_runner = None
 from datetime import datetime
 
 # FastAPI服务已移至独立的server_runner.py文件
@@ -305,7 +311,6 @@ class AutomationService(QMainWindow):
     def __init__(self):
         super().__init__()
         self.config_file = "automation_config.json"
-        self.server_process = None
         self.server_running = False
         self.current_config = None
         self.position_recorder = None
@@ -1181,66 +1186,69 @@ class AutomationService(QMainWindow):
             self.log(f"已保存当前配置到: {current_config_file}")
             
         except Exception as e:
-            self.log(f"保存当前配置失败: {str(e)}")
+            error_msg = f"保存当前配置失败: {str(e)}"
+            self.log(error_msg)
+            QMessageBox.critical(self, "错误", error_msg)
             return
         
         try:
-            # 使用subprocess启动独立的服务脚本
-            self.server_process = subprocess.Popen(
-                [sys.executable, "server_runner.py"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
-            )
+            self.log("正在启动服务...")
+            self.start_server_btn.setEnabled(False)  # 禁用按钮防止重复点击
+            QApplication.processEvents()  # 更新UI
             
-            # 等待服务启动
-            time.sleep(2)
-            
-            # 检查服务是否运行
-            if self.server_process.poll() is None:
+            # 直接调用server_runner模块的启动函数
+            if server_runner.start_api_server():
                 self.server_running = True
                 self.server_status_label.setText("● 服务状态：在线 (端口 9897)")
                 self.start_server_btn.setText("停止服务")
-                self.log("服务已启动在端口 9897")
+                self.log("✓ 服务已成功启动在端口 9897")
                 self.log("配置文件已重新加载")
             else:
-                self.log("服务启动失败")
-                self.server_process = None
+                # 获取详细错误信息
+                error_msg = server_runner.get_server_error() if hasattr(server_runner, 'get_server_error') else "未知错误"
+                self.log(f"✗ 服务启动失败: {error_msg}")
+                self.server_running = False
                 
+                # 显示详细错误对话框
+                QMessageBox.critical(self, "服务启动失败", 
+                                   f"无法启动API服务：\n\n{error_msg}\n\n"
+                                   "可能的解决方案：\n"
+                                   "1. 检查端口9897是否被占用\n"
+                                   "2. 以管理员权限运行程序\n"
+                                   "3. 检查防火墙设置")
+                
+        except ImportError as e:
+            error_msg = f"导入server_runner模块失败: {str(e)}"
+            self.log(error_msg)
+            QMessageBox.critical(self, "模块错误", 
+                               f"{error_msg}\n\n"
+                               "这通常是打包问题，请确保：\n"
+                               "1. server_runner.py文件存在\n"
+                               "2. 使用正确的打包命令")
+            self.server_running = False
         except Exception as e:
-            self.log(f"启动服务时出错: {str(e)}")
-            self.server_process = None
+            error_msg = f"启动服务时出错: {str(e)}"
+            self.log(error_msg)
+            QMessageBox.critical(self, "错误", error_msg)
+            self.server_running = False
+        finally:
+            self.start_server_btn.setEnabled(True)  # 重新启用按钮
         
     def stop_server(self):
-        """彻底停止服务"""
-        if self.server_process:
-            try:
-                # Windows系统使用taskkill
-                if sys.platform == "win32":
-                    subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(self.server_process.pid)],
-                        capture_output=True
-                    )
-                else:
-                    # Unix系统
-                    self.server_process.terminate()
-                    self.server_process.wait(timeout=3)
-                    
-                self.server_process = None
-                self.server_running = False
-                self.server_status_label.setText("● 服务状态：离线")
-                self.start_server_btn.setText("启动服务")
-                self.log("服务已完全停止")
-                
-            except Exception as e:
-                self.log(f"停止服务时出错: {str(e)}")
-                # 强制终止
-                if self.server_process:
-                    self.server_process.kill()
-                    self.server_process = None
-                self.server_running = False
-                self.server_status_label.setText("● 服务状态：离线")
-                self.start_server_btn.setText("启动服务")
+        """停止服务"""
+        try:
+            # 直接调用server_runner模块的停止函数
+            server_runner.stop_api_server()
+            self.server_running = False
+            self.server_status_label.setText("● 服务状态：离线")
+            self.start_server_btn.setText("启动服务")
+            self.log("服务已停止")
+            
+        except Exception as e:
+            self.log(f"停止服务时出错: {str(e)}")
+            self.server_running = False
+            self.server_status_label.setText("● 服务状态：离线")
+            self.start_server_btn.setText("启动服务")
         
     def update_current_config(self):
         """更新当前配置文件（服务运行时）"""
@@ -1293,7 +1301,7 @@ class AutomationService(QMainWindow):
             event.accept()
 
 # API服务代码已移至server_runner.py
-# 通过subprocess启动独立的服务进程，实现完全的生命周期控制
+# 通过导入server_runner模块直接调用服务函数
 
 def main():
     app_qt = QApplication(sys.argv)

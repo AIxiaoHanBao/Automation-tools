@@ -1,5 +1,31 @@
 [
   {
+    "timestamp": "2025-09-10T10:09:44.927865",
+    "type": "API_CALL",
+    "message": "API调用: /getToken",
+    "source": "API",
+    "details": {
+      "endpoint": "/getToken",
+      "config_file": "current_automation_config.json",
+      "steps_count": 8,
+      "results": [
+        "已成功切换到桌面",
+        "打开: https://www.baidu.com",
+        "按键: f12",
+        "单击 (2129,175)",
+        "双击 (1627,403)",
+        "单击 (1676,438)",
+        "单击 (1979,425)",
+        "双击 (2086,1197)",
+        "组合键: ctrl + c"
+      ],
+      "request_data": {
+        "return_to_desktop": true
+      },
+      "execution_time": "2025-09-10T10:09:44.927865"
+    }
+  },
+  {
     "timestamp": "2025-09-09T18:25:15.946400",
     "type": "API_CALL",
     "message": "API调用: /getToken",
