@@ -31,6 +31,7 @@ import uvicorn
 from datetime import datetime
 import clipboard
 from log_manager import log_manager
+from screen_keeper import screen_keeper, is_locked
 import threading
 import asyncio
 import socket
@@ -199,6 +200,10 @@ async def get_status():
 
 @app.get("/getToken")
 async def get_token():
+    # 检查是否锁屏
+    if is_locked():
+        return returnErrorJson("系统已锁屏，无法执行自动化操作", 503)
+    
     current_config_file = "current_automation_config.json"
     config_file = current_config_file if os.path.exists(current_config_file) else "automation_config.json"
     
@@ -233,6 +238,10 @@ async def get_token():
 
 @app.post("/execute_config")
 async def execute_config(request: ExecuteConfigRequest):
+    # 检查是否锁屏
+    if is_locked():
+        return returnErrorJson("系统已锁屏，无法执行自动化操作", 503)
+    
     config_path = request.config_path
     
     # 查找配置文件
@@ -432,6 +441,10 @@ def start_server_thread():
     global server, server_running, server_error_msg
     
     try:
+        # 启动防锁屏功能
+        screen_keeper.start_keep_alive("api")
+        print("已启动防锁屏功能")
+        
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         
@@ -462,6 +475,9 @@ def start_server_thread():
         server_error_msg = f"服务器错误: {str(e)}"
     finally:
         server_running = False
+        # 停止防锁屏功能
+        screen_keeper.stop_keep_alive()
+        print("已停止防锁屏功能")
         try:
             loop.close()
         except:

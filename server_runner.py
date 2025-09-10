@@ -19,6 +19,7 @@ from datetime import datetime
 import clipboard
 from log_manager import log_manager
 import requests
+from screen_keeper import screen_keeper, is_locked
 
 # FastAPI app
 app = FastAPI(
@@ -212,6 +213,10 @@ async def get_status():
 @app.get("/getToken")
 async def get_token():
     """执行当前PyQt中加载的配置并返回token"""
+    # 检查是否锁屏
+    if is_locked():
+        return returnErrorJson("系统已锁屏，无法执行自动化操作", 503)
+    
     # 优先使用PyQt保存的当前配置文件
     current_config_file = "current_automation_config.json"
     config_file = current_config_file if os.path.exists(current_config_file) else "automation_config.json"
@@ -263,6 +268,10 @@ async def execute_config(request: ExecuteConfigRequest):
     Returns:
         执行结果
     """
+    # 检查是否锁屏
+    if is_locked():
+        return returnErrorJson("系统已锁屏，无法执行自动化操作", 503)
+    
     config_path = request.config_path
     
     # 查找配置文件
@@ -538,6 +547,10 @@ def start_server_thread():
     global server, server_running, server_error_msg
     
     try:
+        # 启动防锁屏功能
+        screen_keeper.start_keep_alive("api")
+        print("已启动防锁屏功能")
+        
         # 修复打包后的stdout问题
         import sys
         import io
@@ -592,6 +605,9 @@ def start_server_thread():
         print(server_error_msg)
     finally:
         server_running = False
+        # 停止防锁屏功能
+        screen_keeper.stop_keep_alive()
+        print("已停止防锁屏功能")
         try:
             loop.close()
         except:

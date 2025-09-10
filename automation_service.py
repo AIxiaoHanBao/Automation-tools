@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QHBoxLayout, QPushButton, QTableWidget, QTableWidgetItem,
                              QLabel, QSpinBox, QComboBox, QFileDialog, QMessageBox,
                              QHeaderView, QGroupBox, QTextEdit, QSplitter, QRadioButton,
-                             QButtonGroup, QShortcut, QLineEdit, QRubberBand)
+                             QButtonGroup, QShortcut, QLineEdit, QRubberBand, QCheckBox)
 from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer, QRect, QPoint
 from PyQt5.QtGui import QFont, QPalette, QColor, QIcon, QKeySequence, QPixmap, QPainter, QCursor
 # 导入server_runner模块，用于启动和停止API服务
@@ -26,6 +26,7 @@ except:
     except:
         server_runner = None
 from datetime import datetime
+from screen_keeper import screen_keeper
 
 # FastAPI服务已移至独立的server_runner.py文件
 
@@ -327,19 +328,29 @@ class AutomationService(QMainWindow):
         
     def init_ui(self):
         self.setWindowTitle("自动化服务管理器")
-        self.setGeometry(100, 100, 1500, 1000)
+        # 获取屏幕尺寸并调整窗口大小
+        screen = QApplication.primaryScreen().geometry()
+        # 设置窗口为屏幕的80%宽度和75%高度
+        width = min(1200, int(screen.width() * 0.8))
+        height = min(700, int(screen.height() * 0.75))
+        # 居中显示
+        x = (screen.width() - width) // 2
+        y = (screen.height() - height) // 2
+        self.setGeometry(x, y, width, height)
+        # 设置最小尺寸
+        self.setMinimumSize(900, 600)
         
         # Central widget
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setSpacing(20)
-        main_layout.setContentsMargins(25, 25, 25, 25)
+        main_layout.setSpacing(10)  # Reduced spacing
+        main_layout.setContentsMargins(15, 15, 15, 15)  # Reduced margins
         
         # Title
         title_label = QLabel("自动化服务控制中心")
         title_label.setAlignment(Qt.AlignCenter)
-        title_font = QFont("Microsoft YaHei", 24, QFont.Bold)
+        title_font = QFont("Microsoft YaHei", 18, QFont.Bold)  # Reduced title size
         title_label.setFont(title_font)
         main_layout.addWidget(title_label)
         
@@ -353,6 +364,13 @@ class AutomationService(QMainWindow):
         
         control_layout.addStretch()
         
+        # 防锁屏选项
+        self.prevent_lock_checkbox = QCheckBox("防止锁屏")
+        self.prevent_lock_checkbox.setFont(QFont("Microsoft YaHei", 11))
+        self.prevent_lock_checkbox.setToolTip("启用后将防止系统自动锁屏")
+        self.prevent_lock_checkbox.stateChanged.connect(self.toggle_prevent_lock)
+        control_layout.addWidget(self.prevent_lock_checkbox)
+        
         self.start_server_btn = QPushButton("启动服务")
         self.start_server_btn.setFont(QFont("Microsoft YaHei", 12))
         self.start_server_btn.clicked.connect(self.toggle_server)
@@ -363,6 +381,7 @@ class AutomationService(QMainWindow):
         
         # Splitter for main content
         splitter = QSplitter(Qt.Vertical)
+        splitter.setHandleWidth(5)  # Make splitter handle more visible
         
         # Configuration panel
         config_widget = QWidget()
@@ -515,7 +534,7 @@ class AutomationService(QMainWindow):
         self.steps_table.horizontalHeader().setStretchLastSection(False)
         self.steps_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.steps_table.setFont(QFont("Microsoft YaHei", 11))
-        self.steps_table.setMinimumHeight(400)  # Increased minimum height
+        self.steps_table.setMinimumHeight(200)  # Reduced minimum height for smaller screens
         self.steps_table.setAlternatingRowColors(True)  # Alternate row colors for better visibility
         self.steps_table.verticalHeader().setDefaultSectionSize(35)  # Set row height
         self.steps_table.verticalHeader().setVisible(False)  # Hide vertical header
@@ -565,13 +584,18 @@ class AutomationService(QMainWindow):
         
         splitter.addWidget(config_widget)
         
+        # Set splitter sizes ratio (70% for config, 30% for log)
+        splitter.setStretchFactor(0, 7)
+        splitter.setStretchFactor(1, 3)
+        
         # Log panel
         log_group = QGroupBox("执行日志")
         log_layout = QVBoxLayout()
         
         self.log_text = QTextEdit()
         self.log_text.setReadOnly(True)
-        self.log_text.setMaximumHeight(150)  # Reduced height to give more space to table
+        self.log_text.setMinimumHeight(100)  # Set minimum height
+        self.log_text.setMaximumHeight(200)  # Set maximum height
         self.log_text.setFont(QFont("Consolas", 10))
         log_layout.addWidget(self.log_text)
         
@@ -585,6 +609,10 @@ class AutomationService(QMainWindow):
         
         log_group.setLayout(log_layout)
         splitter.addWidget(log_group)
+        
+        # Set initial sizes for splitter (70% config, 30% log)
+        total_height = height - 200  # Account for title and controls
+        splitter.setSizes([int(total_height * 0.7), int(total_height * 0.3)])
         
         main_layout.addWidget(splitter)
         
@@ -1149,6 +1177,19 @@ class AutomationService(QMainWindow):
         self.worker.log_signal.connect(self.log)
         self.worker.start()
         
+    def toggle_prevent_lock(self, state):
+        """切换防锁屏功能"""
+        if state == Qt.Checked:
+            # 启用防锁屏
+            screen_keeper.start_keep_alive("api")
+            self.log_text.append("[系统] 已启用防锁屏功能")
+            self.statusBar().showMessage("防锁屏功能已启用", 3000)
+        else:
+            # 禁用防锁屏
+            screen_keeper.stop_keep_alive()
+            self.log_text.append("[系统] 已禁用防锁屏功能")
+            self.statusBar().showMessage("防锁屏功能已禁用", 3000)
+    
     def toggle_server(self):
         if not self.server_running:
             self.start_server()
@@ -1287,7 +1328,11 @@ class AutomationService(QMainWindow):
         self.statusBar().showMessage(message, 3000)
     
     def closeEvent(self, event):
-        """窗口关闭时停止服务"""
+        """窗口关闭时停止服务和防锁屏"""
+        # 停止防锁屏功能
+        if self.prevent_lock_checkbox.isChecked():
+            screen_keeper.stop_keep_alive()
+        
         if self.server_running:
             reply = QMessageBox.question(self, '退出',
                                         '服务正在运行，确定要退出吗？',
